@@ -8,6 +8,18 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
 
+from enums import (
+    BikesAllowedType,
+    DropOffType,
+    ExceptionType,
+    LocationType,
+    PickupType,
+    RouteType,
+    TransferType,
+    WheelchairAccessibleType,
+    WheelchairBoardingType,
+)
+
 ##### OWN ANNOTATIONS #####
 
 int_pk = Annotated[int, mapped_column(primary_key=True)]
@@ -42,7 +54,7 @@ class PydanticJSONB(TypeDecorator):
 
 class KM_StopMeta(BaseModel):
     carrier_type: Literal["KM"] = "KM"
-    location_type: int # TODO: enumize
+    location_type: LocationType
     parent_station: int | None
     stop_timezone: str | None
     country: str | None
@@ -53,9 +65,9 @@ class WTP_StopMeta(BaseModel):
     carrier_type: Literal["WTP"] = "WTP"
     stop_code: str | None
     platform_code: int | None
-    location_type: int # TODO: enumize
+    location_type: LocationType
     parent_station: str | None
-    wheelchair_boarding: int # TODO enumize
+    wheelchair_boarding: WheelchairBoardingType
     zone_id: str
     stop_name_stem: str | None
     town_name: str | None
@@ -65,14 +77,14 @@ class WTP_StopMeta(BaseModel):
 class WKD_StopMeta(BaseModel):
     carrier_type: Literal["WKD"] = "WKD"
     stop_code: str | None
-    wheelchair_boarding: int # TODO: enumize
+    wheelchair_boarding: WheelchairBoardingType
 
 
 class KM_StopTimesMeta(BaseModel):
     carrier_type: Literal["KM"] = "KM"
     shape_dist_traveled: float | None
-    pickup_type: int # TODO: enumize
-    drop_off_type: int # TODO: enumize
+    pickup_type: PickupType
+    drop_off_type: DropOffType
     platform: str | None
     track: str | None
     plk_category_code: str | None
@@ -81,8 +93,8 @@ class KM_StopTimesMeta(BaseModel):
 
 class WTP_StopTimesMeta(BaseModel):
     carrier_type: Literal["WTP"] = "WTP"
-    pickup_type: int # TODO: enumize
-    drop_off_type: int # TODO: enumize
+    pickup_type: PickupType
+    drop_off_type: DropOffType
     shape_dist_traveled: float
 
 
@@ -98,16 +110,16 @@ class KM_TripMeta(BaseModel):
 
 class WTP_TripMeta(BaseModel):
     exceptional: int | None # bool
-    wheelchair_accessible: int # TODO: enumize
+    wheelchair_accessible: WheelchairAccessibleType
     block_id: str | None
     block_short_name: str | None
     variant_code: str | None
-    fleet_type: str | None # TODO: enumize
+    fleet_type: str | None
 
 
 class WKD_TripMeta(BaseModel):
-    wheelchair_accessible: int # TODO enumize
-    bikes_allowed: int # TODO enumize
+    wheelchair_accessible: WheelchairAccessibleType
+    bikes_allowed: BikesAllowedType
 
 
 StopMeta = RootModel[Union[KM_StopMeta, WTP_StopMeta, WKD_StopMeta]]
@@ -128,7 +140,7 @@ class CalendarDates(Base):
 
     date: Mapped[str] = mapped_column(String(8))
     service_id: Mapped[str] = mapped_column(String(14))
-    exception_type: Mapped[int] # TODO enumize
+    exception_type: Mapped[ExceptionType] = mapped_column(Integer)
 
 
 class Routes(Base):
@@ -139,7 +151,7 @@ class Routes(Base):
     agency_id: Mapped[str] = mapped_column(String(4))
     route_short_name: Mapped[str] = mapped_column(String(8))
     route_long_name: Mapped[str] = mapped_column(String(64))
-    route_type: Mapped[int] # TODO enumize
+    route_type: Mapped[RouteType] = mapped_column(Integer)
     route_color: Mapped[rgb_color]
     route_text_color: Mapped[rgb_color]
 
@@ -175,7 +187,7 @@ class Transfers(Base):
     to_stop_id = mapped_column(ForeignKey("Stops.id", ondelete="CASCADE"))
     from_trip_id = mapped_column(ForeignKey("Trips.id", ondelete="CASCADE"))
     to_trip_id = mapped_column(ForeignKey("Trips.id", ondelete="CASCADE"))
-    transfer_type: Mapped[int] # TODO enumize
+    transfer_type: Mapped[TransferType] = mapped_column(Integer)
 
 
 class Trips(Base):
@@ -189,7 +201,7 @@ class Trips(Base):
     trip_short_name: Mapped[str | None] = mapped_column(String(16), nullable=True)
     direction_id: Mapped[int | None]
     shape_id: Mapped[str | None] = mapped_column(ForeignKey("Shapes.id", ondelete="CASCADE"), nullable=True)
-    meta: Mapped[TripMeta] = mapped_column()
+    meta: Mapped[TripMeta] = mapped_column(PydanticJSONB(TripMeta))
 
 
 class Frequencies(Base):
