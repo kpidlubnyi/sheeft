@@ -1,15 +1,16 @@
 """init_db
 
 Revision ID: 64d5c55564e7
-Revises: 
+Revises:
 Create Date: 2026-07-07 09:32:14.359641
 
 """
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
+import models
 
 # revision identifiers, used by Alembic.
 revision: str = '64d5c55564e7'
@@ -51,7 +52,7 @@ def upgrade() -> None:
     sa.Column('stop_name', sa.String(length=64), nullable=False),
     sa.Column('stop_lat', sa.Numeric(precision=13, scale=11), nullable=False),
     sa.Column('stop_lin', sa.Numeric(precision=13, scale=11), nullable=False),
-    sa.Column('meta', models.PydanticJSONB(astext_type=Text()), nullable=False),
+    sa.Column('meta', models.PydanticJSONB(), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )
     op.create_table('Trips',
@@ -62,7 +63,7 @@ def upgrade() -> None:
     sa.Column('trip_short_name', sa.String(length=16), nullable=True),
     sa.Column('direction_id', sa.Integer(), nullable=True),
     sa.Column('shape_id', sa.String(length=8), nullable=True),
-    sa.Column('meta', models.PydanticJSONB(astext_type=Text()), nullable=False),
+    sa.Column('meta', models.PydanticJSONB(), nullable=False),
     sa.ForeignKeyConstraint(['route_id'], ['Routes.route_id'], ondelete='CASCADE'),
     sa.ForeignKeyConstraint(['shape_id'], ['Shapes.shape_id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('trip_id')
@@ -83,7 +84,7 @@ def upgrade() -> None:
     sa.Column('stop_id', sa.Integer(), nullable=False),
     sa.Column('arrival_time', sa.String(length=8), nullable=False),
     sa.Column('departure_time', sa.String(length=8), nullable=False),
-    sa.Column('meta', models.PydanticJSONB(astext_type=Text()), nullable=False),
+    sa.Column('meta', models.PydanticJSONB(), nullable=False),
     sa.ForeignKeyConstraint(['stop_id'], ['Stops.id'], ondelete='CASCADE'),
     sa.ForeignKeyConstraint(['trip_id'], ['Trips.trip_id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('trip_id', 'stop_sequence')

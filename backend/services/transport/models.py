@@ -35,8 +35,9 @@ class PydanticJSONB(TypeDecorator):
     impl = JSONB
     cache_ok = True
 
-    def __init__(self, pydantic_model: Type[BaseModel]):
-        super().__init__()
+    def __init__(self, pydantic_model: Type[BaseModel] = None, **kwargs):
+        kwargs.pop('astext_type', None)
+        super().__init__(**kwargs)
         self.model = pydantic_model
 
     def process_bind_param(self, value, dialect):
@@ -49,7 +50,9 @@ class PydanticJSONB(TypeDecorator):
     def process_result_value(self, value, dialect):
         if not value:
             return None
-        return self.pydantic_model.model_validate(value)
+        if self.model:
+            return self.model.model_validate(value)
+        return value
 
 
 class KM_StopMeta(BaseModel):
