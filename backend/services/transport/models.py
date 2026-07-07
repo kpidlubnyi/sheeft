@@ -178,6 +178,20 @@ class Stops(Base):
     meta: Mapped[StopMeta] = mapped_column(PydanticJSONB(StopMeta))
 
 
+class Trips(Base):
+    __tablename__ = "Trips"
+
+    trip_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+
+    route_id = mapped_column(ForeignKey("Routes.route_id", ondelete="CASCADE"))
+    service_id: Mapped[str] = mapped_column(String(14))
+    trip_headsign: Mapped[str] = mapped_column(String(64))
+    trip_short_name: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    direction_id: Mapped[int | None]
+    shape_id: Mapped[str | None] = mapped_column(ForeignKey("Shapes.shape_id", ondelete="CASCADE"), nullable=True)
+    meta: Mapped[TripMeta] = mapped_column(PydanticJSONB(TripMeta))
+
+
 class Transfers(Base):
     __tablename__ = "Transfers"
 
@@ -185,23 +199,9 @@ class Transfers(Base):
 
     from_stop_id = mapped_column(ForeignKey("Stops.id", ondelete="CASCADE"))
     to_stop_id = mapped_column(ForeignKey("Stops.id", ondelete="CASCADE"))
-    from_trip_id = mapped_column(ForeignKey("Trips.id", ondelete="CASCADE"))
-    to_trip_id = mapped_column(ForeignKey("Trips.id", ondelete="CASCADE"))
+    from_trip_id = mapped_column(ForeignKey("Trips.trip_id", ondelete="CASCADE"))
+    to_trip_id = mapped_column(ForeignKey("Trips.trip_id", ondelete="CASCADE"))
     transfer_type: Mapped[TransferType] = mapped_column(Integer)
-
-
-class Trips(Base):
-    __tablename__ = "Trips"
-
-    trip_id: Mapped[str] = mapped_column(String(64), primary_key=True)
-
-    route_id = mapped_column(ForeignKey("Routes.id", ondelete="CASCADE"))
-    service_id: Mapped[str] = mapped_column(String(14))
-    trip_headsign: Mapped[str] = mapped_column(String(64))
-    trip_short_name: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    direction_id: Mapped[int | None]
-    shape_id: Mapped[str | None] = mapped_column(ForeignKey("Shapes.id", ondelete="CASCADE"), nullable=True)
-    meta: Mapped[TripMeta] = mapped_column(PydanticJSONB(TripMeta))
 
 
 class Frequencies(Base):
@@ -209,7 +209,7 @@ class Frequencies(Base):
 
     id: Mapped[int_pk]
 
-    trip_id = mapped_column(ForeignKey("Trips.id", ondelete="CASCADE"))
+    trip_id = mapped_column(ForeignKey("Trips.trip_id", ondelete="CASCADE"))
     start_time: Mapped[time_plus]
     end_time: Mapped[time_plus]
     headway_secs: Mapped[int]
@@ -219,7 +219,7 @@ class Frequencies(Base):
 class StopTimes(Base):
     __tablename__ = "StopTimes"
 
-    trip_id = mapped_column(ForeignKey("Trips.id", ondelete="CASCADE"), primary_key=True)
+    trip_id = mapped_column(ForeignKey("Trips.trip_id", ondelete="CASCADE"), primary_key=True)
     stop_sequence: Mapped[int] = mapped_column(Integer(), primary_key=True)
 
     stop_id: Mapped[str] = mapped_column(ForeignKey("Stops.id", ondelete="CASCADE"))
