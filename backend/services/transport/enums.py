@@ -1,4 +1,10 @@
-from enum import IntEnum
+from enum import IntEnum, StrEnum
+
+
+class Agency(StrEnum):
+    KM = "KM"
+    WTP = "WTP"
+    WKD = "WKD"
 
 
 class LocationType(IntEnum):

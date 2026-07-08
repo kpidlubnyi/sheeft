@@ -3,9 +3,9 @@ from decimal import Decimal
 from typing import Annotated, Literal, Type, Union
 
 from pydantic import BaseModel, RootModel
-from sqlalchemy import ForeignKey, Integer, Numeric, String, func
+from sqlalchemy import ForeignKey, ForeignKeyConstraint, Integer, Numeric, String, func
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
 from enums import (
@@ -35,7 +35,7 @@ class PydanticJSONB(TypeDecorator):
     impl = JSONB
     cache_ok = True
 
-    def __init__(self, pydantic_model: Type[BaseModel] = None, **kwargs):
+    def __init__(self, pydantic_model: Type[BaseModel] = None, **kwargs): #type: ignore
         kwargs.pop('astext_type', None)
         super().__init__(**kwargs)
         self.model = pydantic_model
@@ -136,11 +136,19 @@ class Base(DeclarativeBase):
     pass
 
 
+class Agencies(Base):
+    __tablename__ = "Agencies"
+
+    agency_id: Mapped[str] = mapped_column(String(3), primary_key=True)
+    agency_name: Mapped[str] = mapped_column(String(64))
+
+
 class CalendarDates(Base):
     __tablename__ = "CalendarDates"
 
     id: Mapped[int_pk]
 
+    agency_id = mapped_column(ForeignKey("Agencies.agency_id", ondelete="CASCADE"))
     date: Mapped[str] = mapped_column(String(8))
     service_id: Mapped[str] = mapped_column(String(14))
     exception_type: Mapped[ExceptionType] = mapped_column(Integer)
@@ -151,7 +159,7 @@ class Routes(Base):
 
     route_id: Mapped[str] = mapped_column(String(16), primary_key=True)
 
-    agency_id: Mapped[str] = mapped_column(String(4))
+    agency_id = mapped_column(ForeignKey("Agencies.agency_id", ondelete="CASCADE"))
     route_short_name: Mapped[str] = mapped_column(String(8))
     route_long_name: Mapped[str] = mapped_column(String(64))
     route_type: Mapped[RouteType] = mapped_column(Integer)
@@ -162,9 +170,16 @@ class Routes(Base):
 class Shapes(Base):
     __tablename__ = "Shapes"
 
-    shape_id: Mapped[str] = mapped_column(String(8), primary_key=True)
-    shape_pt_sequence: Mapped[int] = mapped_column(Integer(), primary_key=True)
+    shape_id: Mapped[str] = mapped_column(
+        String(8),
+        primary_key=True
+    )
+    shape_pt_sequence: Mapped[int] = mapped_column(
+        Integer(),
+        primary_key=True
+    )
 
+    agency_id = mapped_column(ForeignKey("Agencies.agency_id", ondelete="CASCADE"))
     shape_pt_lan: Mapped[shape_coordinate]
     shape_pt_lon: Mapped[shape_coordinate]
 
@@ -172,12 +187,18 @@ class Shapes(Base):
 class Stops(Base):
     __tablename__ = "Stops"
 
-    id: Mapped[int_pk] # тимчасове рішення
+    agency_id = mapped_column(
+        ForeignKey("Agencies.agency_id", ondelete="CASCADE"),
+        primary_key=True
+    )
+    stop_id: Mapped[str] = mapped_column(
+        String(16),
+        primary_key=True
+    )
 
-    stop_id: Mapped[str] = mapped_column(String(16)) # TODO вирішити проблему збіжності stop_id для різних перевізників додавши agency_id
     stop_name: Mapped[str] = mapped_column(String(64))
     stop_lat: Mapped[stop_coordinate]
-    stop_lin: Mapped[stop_coordinate]
+    stop_lon: Mapped[stop_coordinate]
     meta: Mapped[StopMeta] = mapped_column(PydanticJSONB(StopMeta))
 
 
@@ -186,25 +207,49 @@ class Trips(Base):
 
     trip_id: Mapped[str] = mapped_column(String(64), primary_key=True)
 
+    agency_id = mapped_column(ForeignKey("Agencies.agency_id", ondelete="CASCADE"))
     route_id = mapped_column(ForeignKey("Routes.route_id", ondelete="CASCADE"))
     service_id: Mapped[str] = mapped_column(String(14))
     trip_headsign: Mapped[str] = mapped_column(String(64))
     trip_short_name: Mapped[str | None] = mapped_column(String(16), nullable=True)
     direction_id: Mapped[int | None]
-    shape_id: Mapped[str | None] = mapped_column(ForeignKey("Shapes.shape_id", ondelete="CASCADE"), nullable=True)
+    shape_id: Mapped[str | None] = mapped_column(String(8), index=True)
     meta: Mapped[TripMeta] = mapped_column(PydanticJSONB(TripMeta))
+
+    shapes: Mapped[list["Shapes"]] = relationship(
+            "Shapes",
+            primaryjoin="Trips.shape_id == Shapes.shape_id",
+            foreign_keys=[shape_id],
+            viewonly=True
+        )
 
 
 class Transfers(Base):
     __tablename__ = "Transfers"
 
     id: Mapped[int_pk]
+    agency_id: Mapped[str] = mapped_column(ForeignKey("Agencies.agency_id", ondelete="CASCADE"))
 
-    from_stop_id = mapped_column(ForeignKey("Stops.id", ondelete="CASCADE"))
-    to_stop_id = mapped_column(ForeignKey("Stops.id", ondelete="CASCADE"))
-    from_trip_id = mapped_column(ForeignKey("Trips.trip_id", ondelete="CASCADE"))
-    to_trip_id = mapped_column(ForeignKey("Trips.trip_id", ondelete="CASCADE"))
+    from_stop_id: Mapped[str] = mapped_column(String(64))
+    to_stop_id: Mapped[str] = mapped_column(String(64))
+
+    from_trip_id: Mapped[str | None] = mapped_column(ForeignKey("Trips.trip_id", ondelete="CASCADE"), nullable=True)
+    to_trip_id: Mapped[str | None] = mapped_column(ForeignKey("Trips.trip_id", ondelete="CASCADE"), nullable=True)
+
     transfer_type: Mapped[TransferType] = mapped_column(Integer)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            [ "agency_id", "from_stop_id",],
+            ["Stops.agency_id", "Stops.stop_id",],
+            ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(
+            [ "agency_id", "to_stop_id"],
+            [ "Stops.agency_id", "Stops.stop_id",],
+            ondelete="CASCADE"
+        ),
+    )
 
 
 class Frequencies(Base):
@@ -212,6 +257,7 @@ class Frequencies(Base):
 
     id: Mapped[int_pk]
 
+    agency_id = mapped_column(ForeignKey("Agencies.agency_id", ondelete="CASCADE"))
     trip_id = mapped_column(ForeignKey("Trips.trip_id", ondelete="CASCADE"))
     start_time: Mapped[time_plus]
     end_time: Mapped[time_plus]
@@ -225,7 +271,16 @@ class StopTimes(Base):
     trip_id = mapped_column(ForeignKey("Trips.trip_id", ondelete="CASCADE"), primary_key=True)
     stop_sequence: Mapped[int] = mapped_column(Integer(), primary_key=True)
 
-    stop_id: Mapped[str] = mapped_column(ForeignKey("Stops.id", ondelete="CASCADE"))
+    agency_id = mapped_column(String(4))
+    stop_id: Mapped[str] = mapped_column(String(16))
     arrival_time: Mapped[time_plus]
     departure_time: Mapped[time_plus]
     meta: Mapped[StopTimeMeta] = mapped_column(PydanticJSONB(StopTimeMeta))
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            [ "agency_id", "stop_id",],
+            ["Stops.agency_id", "Stops.stop_id",],
+            ondelete="CASCADE"
+        ),
+    )
